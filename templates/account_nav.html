@@ -1,0 +1,22 @@
+<style>
+  .account-nav {display:flex;align-items:center;gap:.7rem 1rem;flex-wrap:wrap;margin-bottom:1.55rem;
+    padding-bottom:1rem;border-bottom:1px solid #1e365a;font-size:.95rem}
+  .account-nav .brand {margin-right:auto;letter-spacing:-.03em;font-size:1.25rem;font-weight:800;color:#f0f5ff}
+  .account-nav a,.account-nav button {font:inherit;color:#a6caff;text-decoration:none}
+  .account-nav a:hover,.account-nav button:hover {text-decoration:underline}
+  .account-nav form {margin:0;display:inline}
+  .account-nav button {border:none;background:none;cursor:pointer;padding:0}
+  .account-nav .name {overflow-wrap:anywhere;max-width:14rem}
+  .account-nav .signup {padding:.45rem .8rem;border:1px solid #477bd6;border-radius:.65rem}
+</style>
+<nav class="account-nav" aria-label="Личный кабинет">
+  <a href="{% url 'home' %}" class="brand">AI Quiz</a>
+  {% if user.is_authenticated %}
+    <span class="name">{{ user.username }}</span>
+    <a href="{% url 'history' %}">Моя история</a>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Выйти</button></form>
+  {% else %}
+    <a href="{% url 'login' %}">Войти</a>
+    <a class="signup" href="{% url 'register' %}">Регистрация</a>
+  {% endif %}
+</nav>

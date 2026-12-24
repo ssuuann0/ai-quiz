@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вопрос {{ number }} — Вопросы по лекции</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      color: #f0f5ff;
+      background: #000;
+      --panel: #080f1c;
+      --line: #2857a1;
+      --blue: #204fae;
+      --focus: #8cbeff;
+      --muted: #a9bbe0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: #a9ccff; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+      gap: clamp(1rem, 4vw, 3rem);
+      width: min(100% - 2rem, 68rem);
+      margin: clamp(1.5rem, 8vh, 5rem) auto 3rem;
+    }
+    .sidebar, .card, .navigation {
+      border: 1px solid var(--line);
+      border-radius: 1.25rem;
+      background: var(--panel);
+    }
+    .sidebar { min-height: 28rem; background: #050a14; }
+    main { min-width: 0; }
+    .top { display: flex; justify-content: space-between; gap: .75rem; align-items: baseline; flex-wrap: wrap; }
+    h1 { margin: 0 0 .85rem; font-size: clamp(1.7rem, 4vw, 2.4rem); }
+    .navigation {
+      display: flex;
+      gap: .5rem;
+      padding: .8rem;
+      overflow-x: auto;
+      scrollbar-color: #5187e7 #080f1c;
+    }
+    .number {
+      display: grid;
+      place-items: center;
+      min-width: 2.55rem;
+      height: 2.55rem;
+      border: 1px solid #3c4656;
+      border-radius: .55rem;
+      background: #242b37;
+      color: #eef4ff;
+      text-decoration: none;
+      flex-shrink: 0;
+      font-weight: 650;
+    }
+    .number:hover, .number[aria-current="page"] { background: var(--blue); border-color: #8eb6ff; }
+    .card { padding: clamp(1rem, 4vw, 1.6rem); margin-top: 1rem; }
+    .prompt { margin: 0 0 1.15rem; font-size: clamp(1.25rem, 4vw, 1.65rem); overflow-wrap: anywhere; }
+    .options { display: grid; gap: .65rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+    .options legend { margin-bottom: .65rem; color: var(--muted); }
+    .option {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      border: 1px solid var(--line);
+      background: #071528;
+      border-radius: .75rem;
+      padding: .8rem .95rem;
+      overflow-wrap: anywhere;
+    }
+    .option input { width: 1.2rem; height: 1.2rem; flex-shrink: 0; margin: 0; accent-color: #5187ff; }
+    .option span { min-width: 0; }
+    .option:has(input:checked):not(.correct):not(.incorrect) { background: #102b57; border-color: #659aff; }
+    .option.correct { background: #102b1d; border-color: #52b987; }
+    .option.incorrect { background: #371927; border-color: #f0798e; }
+    .option-state { color: #a2edbf; font-size: .9rem; margin-left: auto; }
+    .incorrect .option-state { color: #ffb1be; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; margin-top: 1rem; }
+    .button {
+      display: inline-block;
+      border: 1px solid #5187e7;
+      border-radius: .65rem;
+      padding: .65rem 1rem;
+      background: var(--blue);
+      color: inherit;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .button:hover { background: #2860c9; }
+    .finish { background: transparent; }
+    .muted { color: var(--muted); }
+    .error { color: #ff9fba; }
+    .open-label { display: block; margin-bottom: .5rem; }
+    textarea {
+      width: 100%; min-height: 8rem; resize: vertical; padding: .8rem;
+      border: 1px solid var(--line); border-radius: .75rem; background: #030813;
+      color: inherit; font: inherit;
+    }
+    .open-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+    @media (max-width: 38rem) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-hidden="true"></aside>
+    <main>
+      {% include "account_nav.html" %}
+      <div class="top">
+        <h1>{% if finished %}Результаты теста{% else %}Вопросы по лекции{% endif %}</h1>
+        <a href="{% url 'home' %}">На главную</a>
+      </div>
+      {% if finished %}
+        {% if score != None %}
+          <p>{% if is_open %}Баллы{% else %}Правильных ответов{% endif %} — <strong>{{ score|floatformat:"-1" }} из {{ total }}</strong></p>
+          {% if is_open %}<p class="muted">За верный ответ начисляется 1 балл, за частичный — 0,5 балла.</p>{% endif %}
+        {% else %}
+          <p>Тест завершён. Сохранено ответов: {{ saved_count }} из {{ total }}.</p>
+        {% endif %}
+      {% else %}
+        <p class="muted">Сохранено ответов: {{ saved_count }} из {{ total }}.</p>
+      {% endif %}
+      {% if total < requested %}
+        <p class="muted">По лекции получилось составить {{ total }} из {{ requested }} запрошенных вопросов.</p>
+      {% elif unique_count < total %}
+        <p class="muted">Уникальных вопросов — {{ unique_count }} из {{ total }}. Дальше они повторяются в перемешанном порядке.</p>
+      {% endif %}
+      <nav class="navigation" aria-label="Вопросы теста" tabindex="0">
+        {% for item in numbers %}
+          <a class="number" id="number-{{ item }}" href="{% url 'question' quiz_id item %}#number-{{ item }}"
+             {% if item == number %}aria-current="page"{% endif %}>{{ item }}</a>
+        {% endfor %}
+      </nav>
+      <section class="card" aria-labelledby="question-title">
+        <h2 class="prompt" id="question-title">{{ number }}. {{ prompt }}</h2>
+        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+        {% if finished %}
+          {% block review %}{% endblock %}
+        {% else %}
+          <form method="post">
+            {% csrf_token %}
+            {% block answer_field %}{% endblock %}
+            <div class="controls">
+              <button class="button" type="submit" name="action" value="answer">Ответить</button>
+              {% if answered %}<span class="muted" role="status">Ответ сохранён</span>{% endif %}
+            </div>
+          </form>
+          <form method="post" class="controls">
+            {% csrf_token %}
+            <button class="button finish" type="submit" name="action" value="finish">Завершить</button>
+          </form>
+        {% endif %}
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{% extends "account_base.html" %}
+{% block title %}Моя история{% endblock %}
+{% block content %}
+<div class="row"><h1>Моя история</h1><a class="btn" href="{% url 'home' %}">Новый тест</a></div>
+<p class="muted">Всего попыток — {{ page.paginator.count }}. Сначала показаны последние.</p>
+{% for item in page %}
+  <article class="panel">
+    <div class="row">
+      <strong>{{ item.get_mode_display }} · Вопросов — {{ item.requested }}</strong>
+      <time datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:"d.m.Y H:i" }}</time>
+    </div>
+    <p class="preview">{{ item.lecture|truncatechars:145 }}</p>
+    <details><summary>Текст лекции</summary><p>{{ item.lecture }}</p></details>
+    <div class="row">
+      {% if item.finished_at %}
+        <div><div class="grade">{{ item.points|floatformat:"-1" }} из {{ item.requested }} · {{ item.percent|floatformat:"-1" }}%</div>
+        <small class="muted">Завершён {{ item.finished_at|date:"d.m.Y H:i" }}</small></div>
+        <a href="{% url 'question' item.pk 1 %}">Разбор ответов</a>
+      {% else %}
+        <span class="muted">Сохранено ответов — {{ item.answers|length }} из {{ item.requested }}</span>
+        <a href="{% url 'question' item.pk item.next_number %}">Продолжить</a>
+      {% endif %}
+    </div>
+  </article>
+{% empty %}
+  <div class="panel">Здесь появится первый тест, который ты создашь после входа.</div>
+{% endfor %}
+{% if page.has_other_pages %}
+  <nav class="row" aria-label="Страницы истории">
+    {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Назад</a>{% endif %}
+    <span>{{ page.number }} из {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Далее</a>{% endif %}
+  </nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,4 @@
+Django==5.2.20
+psycopg[binary]==3.3.10
+llama-cpp-python==0.3.19
+huggingface-hub==2.7.0

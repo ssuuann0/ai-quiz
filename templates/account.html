@@ -1,0 +1,19 @@
+{% extends "account_base.html" %}
+{% block title %}{% if registering %}Регистрация{% else %}Вход{% endif %}{% endblock %}
+{% block content %}
+<section class="panel auth">
+  <h1>{% if registering %}Создать аккаунт{% else %}Войти в AI Quiz{% endif %}</h1>
+  <p class="muted">В личной истории сохраняются лекции, ответы и результаты тестов.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_div }}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button class="btn" type="submit">{% if registering %}Зарегистрироваться{% else %}Войти{% endif %}</button>
+  </form>
+  {% if registering %}
+    <p>Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a></p>
+  {% else %}
+    <p>Нет аккаунта? <a href="{% url 'register' %}">Зарегистрироваться</a></p>
+  {% endif %}
+</section>
+{% endblock %}

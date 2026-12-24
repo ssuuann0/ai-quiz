@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · AI Quiz</title>
+  <style>
+    *{box-sizing:border-box}
+    body{color-scheme:dark;font:1rem/1.5 system-ui,sans-serif;background:#000;color:#f0f5ff;margin:0}
+    main{width:min(100% - 2rem,55rem);margin:clamp(1.5rem,8vh,5rem) auto 3rem}
+    h1{font-size:clamp(1.85rem,5vw,2.6rem);letter-spacing:-.045em;line-height:1.15;margin:0}
+    .panel{border:1px solid #2857a1;background:#080f1c;border-radius:1.1rem;padding:clamp(1rem,4vw,1.6rem);margin:1rem 0}
+    .auth{max-width:31rem;margin:3rem auto}
+    .auth form>div{margin:1rem 0}
+    input{padding:.75rem;width:100%;margin-top:.4rem;border:1px solid #3968ac;background:#030813;border-radius:.65rem;font:inherit;color:inherit}
+    .helptext, .muted, time{color:#a9bbe0;font-size:.93rem}
+    .helptext ul{margin:.5rem 0;padding-left:1.25rem}
+    .errorlist{color:#ff9fba;padding-left:1.2rem}
+    a,summary{color:#a6caff;cursor:pointer}
+    .btn{display:inline-block;background:#204fae;color:white;border:1px solid #5187e7;padding:.65rem 1rem;border-radius:.65rem;text-decoration:none;font:inherit;font-weight:650;cursor:pointer}
+    .btn:hover{background:#2860c9}
+    .auth .btn{width:100%}
+    .row{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}
+    details{margin:1rem 0;overflow-wrap:anywhere}
+    details p{white-space:pre-wrap;max-height:18rem;overflow:auto}
+    .preview{font-size:1.1rem;font-weight:600;overflow-wrap:anywhere;margin:.9rem 0}
+    .grade{color:#92e6b5;font-weight:700}
+    :focus-visible{outline:3px solid #8cbeff;outline-offset:3px}
+  </style>
+</head>
+<body><main>
+  {% include "account_nav.html" %}
+  {% block content %}{% endblock %}
+</main></body>
+</html>

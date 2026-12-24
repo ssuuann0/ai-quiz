@@ -1,0 +1,18 @@
+{% extends "question_base.html" %}
+
+{% block answer_field %}
+  <fieldset class="options">
+    <legend>Выбери один ответ</legend>
+    {% for option in options %}
+      <label class="option">
+        <input type="radio" name="answer" value="{{ option.index }}" required
+          {% if option.selected %}checked{% endif %}>
+        <span>{{ option.text }}</span>
+      </label>
+    {% endfor %}
+  </fieldset>
+{% endblock %}
+
+{% block review %}
+  {% include "question_choice_review.html" %}
+{% endblock %}

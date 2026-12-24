@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вопросы по лекции</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      color: #f0f5ff;
+      background: #000;
+      --panel: #080f1c;
+      --line: #2857a1;
+      --blue: #204fae;
+      --focus: #8cbeff;
+      --muted: #a9bbe0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+      gap: clamp(1rem, 4vw, 3rem);
+      width: min(100% - 2rem, 68rem);
+      margin: clamp(1.5rem, 8vh, 5rem) auto 3rem;
+      align-items: stretch;
+    }
+    .sidebar {
+      min-height: 28rem;
+      background: #050a14;
+      border: 1px solid var(--line);
+      border-radius: 1.25rem;
+    }
+    main { min-width: 0; }
+    h1 { margin: 0 0 1.5rem; font-size: clamp(1.85rem, 5vw, 2.8rem); letter-spacing: -.05em; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 1.25rem;
+      padding: clamp(1rem, 4vw, 1.5rem);
+    }
+    .title { display: block; font-size: 1.1rem; font-weight: 700; margin-bottom: .65rem; }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 7rem;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: .75rem;
+      padding: .8rem;
+      background: #030813;
+      color: inherit;
+      font: inherit;
+      line-height: 1.55;
+    }
+    textarea::placeholder { color: var(--muted); }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .file-row { display: grid; gap: .45rem; margin-top: .9rem; }
+    input[type="file"] { width: 100%; color: var(--muted); font: inherit; }
+    input[type="file"]::file-selector-button, .choice {
+      border: 1px solid #5187e7;
+      background: var(--blue);
+      color: #f0f5ff;
+      cursor: pointer;
+    }
+    input[type="file"]::file-selector-button {
+      font: inherit;
+      border-radius: .65rem;
+      padding: .6rem .85rem;
+      margin-inline-end: .6rem;
+    }
+    .types { width: min(100%, 30rem); margin: 1.5rem auto 0; padding: 0; border: 0; min-width: 0; }
+    .types legend { font-weight: 700; margin-bottom: .65rem; padding: 0; }
+    .choices { display: grid; gap: .6rem; }
+    .choice {
+      display: flex;
+      gap: .75rem;
+      align-items: center;
+      min-height: 3.25rem;
+      padding: .7rem .95rem;
+      border-radius: .75rem;
+      font-weight: 600;
+    }
+    .choice:hover { background: #2860c9; }
+    .choice:has(input:checked) { border-color: #b6d5ff; background: #326cdb; }
+    .choice input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      clip-path: inset(50%);
+    }
+    .choice:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .quantity {
+      width: min(100%, 30rem);
+      margin: 1.5rem auto 0;
+      padding: 0;
+      border: 0;
+      min-width: 0;
+    }
+    .quantity legend { padding: 0; margin-bottom: .65rem; font-weight: 700; }
+    .quantity-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 4.75rem;
+      align-items: start;
+      gap: .85rem;
+    }
+    .scale { display: grid; gap: .2rem; }
+    .scale input { width: 100%; height: 2.65rem; margin: 0; accent-color: #659aff; cursor: pointer; }
+    .scale-endpoints { display: flex; justify-content: space-between; color: var(--muted); font-size: .875rem; }
+    .quantity input[type="number"] {
+      width: 100%;
+      height: 2.65rem;
+      padding: .45rem .5rem;
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+      background: var(--panel);
+      color: inherit;
+      font: inherit;
+      text-align: center;
+    }
+    .start {
+      display: block; margin: 1.25rem auto 0; padding: .8rem 1.3rem;
+      border: 1px solid #5187e7; border-radius: .75rem; background: var(--blue);
+      color: inherit; font: inherit; font-weight: 700; cursor: pointer;
+    }
+    .start:hover { background: #2860c9; }
+    .form-error { color: #ff9fba; }
+    .layout:not([data-mode="server"]) .server-only,
+    .layout[data-mode="server"] .preview-only { display: none; }
+    .preview-link { text-align: center; margin: 1.25rem 0 0; }
+    .preview-link a { color: var(--focus); }
+    @media (max-width: 38rem) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout" data-mode="{% if csrf_token %}server{% endif %}">
+    <aside class="sidebar" aria-hidden="true"></aside>
+    <main>
+      {% if csrf_token %}{% include "account_nav.html" %}{% endif %}
+      <h1>Вопросы по лекции</h1>
+      {% if user.is_authenticated %}
+        <p>Лекция, ответы и результат сохранятся в твоей истории.</p>
+      {% else %}
+        <p class="server-only">Сейчас ты в гостевом режиме. Чтобы сохранить тест в истории, войди до начала теста.</p>
+      {% endif %}
+      <form method="post" enctype="multipart/form-data">
+        <div hidden>{% csrf_token %}</div>
+        <div class="server-only">
+          <!-- {% if error %} -->
+          <p class="form-error" role="alert">{{ error }}</p>
+          <!-- {% endif %} -->
+        </div>
+        <section class="card" aria-labelledby="lecture-label">
+          <span id="lecture-label" class="title">Текст лекции</span>
+          <textarea class="server-only" name="lecture" aria-labelledby="lecture-label"
+            placeholder="Напечатайте или вставьте текст лекции">{{ lecture }}</textarea>
+          <textarea class="preview-only" aria-labelledby="lecture-label"
+            placeholder="Напечатайте или вставьте текст лекции"></textarea>
+          <div class="file-row">
+            <label for="file">Или выберите файл .txt</label>
+            <input id="file" name="lecture_file" type="file" accept=".txt,text/plain">
+          </div>
+        </section>
+
+        <fieldset class="types">
+          <legend>Тип вопроса</legend>
+          <div class="choices">
+            <label class="choice">
+              <input type="radio" name="question_type" value="single_choice" required {% if question_type == "single_choice" %} checked{% endif %}>
+              Вопрос с одним вариантом ответа
+            </label>
+            <label class="choice">
+              <input type="radio" name="question_type" value="multiple_choice" required {% if question_type == "multiple_choice" %} checked{% endif %}>
+              Вопрос с несколькими вариантами ответа
+            </label>
+            <label class="choice">
+              <input type="radio" name="question_type" value="open" required {% if question_type == "open" %} checked{% endif %}>
+              Вопрос с открытым ответом
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="quantity">
+          <legend>Количество вопросов</legend>
+          <div class="quantity-row">
+            <div class="scale">
+              <input id="question-count-slider" type="range" min="1" max="100" step="1" value="10"
+                aria-label="Количество вопросов, бегунок">
+              <div class="scale-endpoints" aria-hidden="true"><span>1</span><span>100</span></div>
+            </div>
+            <input id="question-count" name="count" type="number" required min="1" max="100" step="1" value="10" data-server-count="{{ count|default:10 }}"
+              aria-label="Количество вопросов, числовое поле">
+          </div>
+        </fieldset>
+        <label class="server-only">
+          <input type="checkbox" name="expand" value="1" {% if expand %}checked{% endif %}>
+          Искать дополнительные вопросы с Qwen перед повторами (около 90 секунд)
+        </label>
+        <button class="start server-only" type="submit" {% if not csrf_token %} disabled {% endif %}>Начать тест</button>
+        <p class="preview-link preview-only"><a href="http://127.0.0.1:8000/">Открыть сайт через Django</a></p>
+      </form>
+    </main>
+  </div>
+
+
+  <script>
+    const slider = document.querySelector('#question-count-slider');
+    const countField = document.querySelector('#question-count');
+
+    const savedCount = Number(countField.dataset.serverCount);
+    if (Number.isInteger(savedCount) && savedCount >= Number(slider.min) && savedCount <= Number(slider.max)) {
+      slider.value = String(savedCount);
+      countField.value = slider.value;
+    }
+
+    slider.addEventListener('input', () => {
+      countField.value = slider.value;
+    });
+
+    countField.addEventListener('input', () => {
+      if (countField.value !== '' && countField.validity.valid) {
+        slider.value = countField.value;
+      }
+    });
+
+    countField.addEventListener('blur', () => {
+      const count = countField.valueAsNumber;
+      if (Number.isFinite(count)) {
+        slider.value = String(Math.min(Number(slider.max), Math.max(Number(slider.min), Math.round(count))));
+      }
+      countField.value = slider.value;
+    });
+  </script>
+</body>
+</html>

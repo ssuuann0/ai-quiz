@@ -1,0 +1,18 @@
+{% extends "question_base.html" %}
+
+{% block answer_field %}
+  <fieldset class="options">
+    <legend>Выбери все подходящие ответы</legend>
+    {% for option in options %}
+      <label class="option">
+        <input type="checkbox" name="answer" value="{{ option.index }}"
+          {% if option.selected %}checked{% endif %}>
+        <span>{{ option.text }}</span>
+      </label>
+    {% endfor %}
+  </fieldset>
+{% endblock %}
+
+{% block review %}
+  {% include "question_choice_review.html" %}
+{% endblock %}

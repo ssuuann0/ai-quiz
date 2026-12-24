@@ -1,0 +1,15 @@
+{% extends "question_base.html" %}
+
+{% block answer_field %}
+  <label class="open-label" for="answer">Твой ответ</label>
+  <textarea id="answer" name="answer" required>{{ answer }}</textarea>
+{% endblock %}
+
+{% block review %}
+  <h3>Твой ответ</h3>
+  <p class="open-answer">{{ answer }}</p>
+  {% if review %}
+    <h3>{{ review.0 }}</h3>
+    <p>{{ review.1 }}</p>
+  {% endif %}
+{% endblock %}

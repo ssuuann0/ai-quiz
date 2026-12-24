@@ -1,0 +1,12 @@
+<div class="options" aria-label="Разбор вариантов">
+  {% for option in options %}
+    <div class="option{% if option.correct %} correct{% elif option.incorrect %} incorrect{% endif %}">
+      <span>{{ option.text }}</span>
+      {% if option.correct %}
+        <span class="option-state">Правильный ответ</span>
+      {% elif option.incorrect %}
+        <span class="option-state">Твой выбор · неверно</span>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
