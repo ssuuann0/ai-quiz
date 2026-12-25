@@ -1,7 +1,7 @@
 """Настройки Django для локального запуска сайта."""
 
-import os
 import json
+import os
 import secrets
 from pathlib import Path
 
@@ -58,6 +58,25 @@ MIDDLEWARE = [
 SESSION_ENGINE = "django.contrib.sessions.backends.db"
 SESSION_COOKIE_NAME = "aiquiz_session"
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "quiz": {
+            "()": "quiz.logging_utils.QuizFormatter",
+            "format": "%(asctime)s %(levelname)s %(name)s %(message)s",
+            "datefmt": "%H:%M:%S",
+        },
+    },
+    "handlers": {
+        "quiz_console": {"class": "logging.StreamHandler", "formatter": "quiz"},
+    },
+    "loggers": {
+        name: {"handlers": ["quiz_console"], "level": "INFO", "propagate": False}
+        for name in ("quiz", "quiz_views")
+    },
+}
+
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",

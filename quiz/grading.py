@@ -2,9 +2,10 @@
 
 import re
 
-from context_graph import TEXT, object_schema
-from model_io import ModelReplyError, _ask_model
-from quiz_text import normalize as _normalize, choice_key as _choice_key
+from quiz.context_graph import TEXT, object_schema
+from quiz.model_io import ModelReplyError, _ask_model
+from quiz.quiz_text import choice_key as _choice_key
+from quiz.quiz_text import normalize as _normalize
 
 
 def score_quiz(quiz):
@@ -92,7 +93,7 @@ def _measurement_grade(question, answer):
     return (
         label,
         " ".join(question["expected_points"])
-        + f" Расчёт: {max(first,second)} − {min(first,second)} = {abs(first-second)}.",
+        + f" Расчёт: {max(first, second)} − {min(first, second)} = {abs(first - second)}.",
     )
 
 
@@ -212,6 +213,6 @@ def check_open_answer(
     if direct is not None:
         return direct
     points = question["expected_points"]
-    fields = {f"p{i+1}": point for i, point in enumerate(points)}
+    fields = {f"p{i + 1}": point for i, point in enumerate(points)}
     result = _match_points(question, user_answer, fields, evidence)
     return _grade_quotes(result, fields, user_answer, evidence)

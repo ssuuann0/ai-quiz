@@ -1,10 +1,9 @@
 """Адреса главной страницы и вопросов."""
 
-from django.urls import path
 from django.contrib.auth.views import LoginView, LogoutView
+from django.urls import path
 
 from quiz_views import history, home, question_page, register
-
 
 urlpatterns = [
     path("", home, name="home"),

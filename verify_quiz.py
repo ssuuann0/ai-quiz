@@ -5,19 +5,20 @@ import os
 import sys
 from time import perf_counter
 
+import django
+
+from quiz.grading import check_open_answer
+from quiz.lecture_processing import process_lecture
+from quiz.quality import screen
+from quiz.quiz_service import GENERATORS, _pool, generate_quiz
+
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "quiz_site")
 os.environ.setdefault("HF_HOME", r"D:\hf-cache")
 os.environ["HF_HUB_OFFLINE"] = "1"
 variant = next((name for name in ("qwen3", "gemma", "3b") if "--" + name in sys.argv), "1.5b")
 os.environ["QUIZ_MODEL_SIZE"] = variant
 os.environ.pop("QUIZ_MODEL_PATH", None)
-import django
-
 django.setup()
-from lecture_processing import process_lecture
-from quiz_views import QUESTION_TYPES, _generate_quiz, _pool
-from question_generator import check_open_answer
-from quality import screen
 
 SHORT = (
     "Корни растения поглощают из почвы воду и минеральные соли. "
@@ -35,8 +36,8 @@ LONG = (
     MEDIUM
     + " "
     + " ".join(
-        f"На участке {i} исследователи поддерживали температуру {15+i%10} градусов. "
-        f"За сутки растение на участке {i} потеряло {10+i%7} граммов воды."
+        f"На участке {i} исследователи поддерживали температуру {15 + i % 10} градусов. "
+        f"За сутки растение на участке {i} потеряло {10 + i % 7} граммов воды."
         for i in range(1, 61)
     )
     + " Восковой налёт на поверхности листа уменьшает испарение воды."
@@ -65,12 +66,12 @@ def measure(kind, operation, **row):
 
 def generate():
     if "--cold" in sys.argv:
-        from lecture_processing import _cached_graph
+        from quiz.lecture_processing import _cached_graph
 
         _cached_graph.cache_clear()
         _pool.cache_clear()
     cached = len(_pool(generator, lecture))
-    questions = _generate_quiz(
+    questions = generate_quiz(
         generator, process_lecture(text=lecture), count, expand="--expand" in sys.argv
     )
     unique = {q["prompt"]: q for q in questions}
@@ -145,6 +146,6 @@ if __name__ == "__main__":
         sys.exit()
     lectures = [STRUCTURES] if extra else [SHORT] if short else [SHORT, MEDIUM, LONG]
     for size, lecture in enumerate(lectures):
-        for mode, (generator, _) in QUESTION_TYPES.items():
-            for count in ([1] if short or extra else [1, 3, 50]):
+        for mode, generator in GENERATORS.items():
+            for count in [1] if short or extra else [1, 3, 50]:
                 measure("generation", generate, mode=mode, size=size, count=count)

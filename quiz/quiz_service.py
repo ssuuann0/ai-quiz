@@ -6,15 +6,15 @@ from itertools import islice
 from random import Random, shuffle
 from time import monotonic
 
-from context_graph import generation_deadline
-from graph_questions import graph_questions
-from question_generator import (
-    ModelReplyError,
+from quiz.context_graph import generation_deadline
+from quiz.graph_questions import graph_questions
+from quiz.model_io import ModelReplyError
+from quiz.question_generator import (
     generate_multiple_choice,
     generate_open_question,
     generate_single_choice,
 )
-from quiz_text import normalize
+from quiz.quiz_text import normalize
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +102,7 @@ def _request_batch(generator, lecture, prompts, source_ids, deadline):
 def generate_quiz(generator, lecture, count, *, expand=False):
     """Возвращает до count уникальных заданий и при необходимости добавляет повторы."""
     mode = next((name for name, fn in GENERATORS.items() if generator is fn), None)
+    logger.info("Генерация теста, режим: %s, вопросов: %d", mode, count)
     pool = _initial_pool(generator, lecture, mode)
     questions = pool[:count]
     used_prompts = {normalize(q["prompt"]): q["prompt"] for q in questions}

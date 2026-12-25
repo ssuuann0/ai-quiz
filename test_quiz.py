@@ -1,20 +1,20 @@
 import os
-from unittest.mock import patch
 from types import SimpleNamespace
+from unittest.mock import patch
+
+import django
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase
+
+from quiz.grading import _first_out, check_open_answer
+from quiz.lecture_processing import process_lecture
+from quiz.model_io import ModelReplyError
+from quiz.quality import screen
+from quiz.question_generator import _distinct_distractors, _grounded_wording
+from quiz.quiz_service import GENERATORS, _pool, generate_quiz
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "quiz_site")
-import django
-
 django.setup()
-from django.test import Client, TestCase
-from quiz_views import _generate_quiz, _pool
-from question_generator import _grounded_wording, _distinct_distractors
-from grading import _first_out
-from question_generator import check_open_answer
-from lecture_processing import process_lecture
-from quiz_views import QUESTION_TYPES
-from django.core.files.uploadedfile import SimpleUploadedFile
-from quality import screen
 
 
 class QuizTests(TestCase):
@@ -25,7 +25,7 @@ class QuizTests(TestCase):
                 "Если давление падает, клапан закрывается."
             )
         )
-        (item,) = _generate_quiz(QUESTION_TYPES["multiple_choice"][0], lecture, 1)
+        (item,) = generate_quiz(GENERATORS["multiple_choice"], lecture, 1)
         self.assertCountEqual(
             [item["options"][i] for i in item["correct_indices"]], item["evidence"]
         )
@@ -40,7 +40,7 @@ class QuizTests(TestCase):
             )
         )
 
-    @patch("context_graph.model_json_reply", side_effect=AssertionError("Лишний вызов модели"))
+    @patch("quiz.context_graph.load_quiz_model", side_effect=AssertionError("Лишний вызов модели"))
     def test_graph_bank_on_new_topic(self, model):
         lecture = process_lecture(
             text=(
@@ -49,8 +49,8 @@ class QuizTests(TestCase):
                 "При охлаждении клапан закрывается, что уменьшает расход газа."
             )
         )
-        for mode, (generator, _) in QUESTION_TYPES.items():
-            batch = _generate_quiz(generator, lecture, 50)
+        for mode, generator in GENERATORS.items():
+            batch = generate_quiz(generator, lecture, 50)
             self.assertEqual(len(batch), 50)
             distinct = {q["prompt"] for q in batch}
             self.assertGreaterEqual(len(distinct), 3)
@@ -63,7 +63,7 @@ class QuizTests(TestCase):
         lecture = process_lecture(
             text="В опыте 1 масса составила 18 кг. В опыте 2 масса составила 25 кг."
         )
-        (q,) = _generate_quiz(QUESTION_TYPES["open"][0], lecture, 1)
+        (q,) = generate_quiz(GENERATORS["open"], lecture, 1)
         self.assertEqual(q["measurements"], [18, 25])
         for value, expected in [
             ("Во втором на 7", "Верно"),
@@ -71,35 +71,31 @@ class QuizTests(TestCase):
             ("В первом на 8", "Неверно"),
         ]:
             self.assertEqual(check_open_answer(q, value)[0], expected)
-        (item,) = _generate_quiz(QUESTION_TYPES["multiple_choice"][0], lecture, 1)
+        (item,) = generate_quiz(GENERATORS["multiple_choice"], lecture, 1)
         answers = [item["options"][i] for i in item["correct_indices"]]
         self.assertCountEqual(answers, q["expected_points"])
 
-    @patch("question_generator._generate_with_model")
+    @patch("quiz.question_generator._generate_with_model")
     def test_expand(self, model):
-        from question_generator import ModelReplyError
-
         model.side_effect = ModelReplyError("Нет дополнительных заданий")
         lecture = process_lecture(
             text="Фильтр задерживает пыль. Зеркало отражает свет. Температуру измеряют термометром."
         )
-        generator = QUESTION_TYPES["single_choice"][0]
-        self.assertEqual(len(_generate_quiz(generator, lecture, 5)), 5)
+        generator = GENERATORS["single_choice"]
+        self.assertEqual(len(generate_quiz(generator, lecture, 5)), 5)
         model.assert_not_called()
-        self.assertEqual(len(_generate_quiz(generator, lecture, 5, expand=True)), 5)
+        self.assertEqual(len(generate_quiz(generator, lecture, 5, expand=True)), 5)
         self.assertTrue(model.called)
 
-    @patch("question_generator._generate_with_model")
+    @patch("quiz.question_generator._generate_with_model")
     def test_skip_failed_retry(self, model):
-        from question_generator import ModelReplyError
-
         model.side_effect = ModelReplyError("Нет дополнительных заданий")
         lecture = process_lecture(text="Зеркало отражает свет. Линза прозрачна.")
-        generator = QUESTION_TYPES["single_choice"][0]
-        self.assertEqual(len(_generate_quiz(generator, lecture, 3)), 3)
+        generator = GENERATORS["single_choice"]
+        self.assertEqual(len(generate_quiz(generator, lecture, 3)), 3)
         calls = model.call_count
         self.assertGreater(calls, 0)
-        self.assertEqual(len(_generate_quiz(generator, lecture, 50)), 50)
+        self.assertEqual(len(generate_quiz(generator, lecture, 50)), 50)
         self.assertEqual(model.call_count, calls)
 
     def test_quality(self):
@@ -164,7 +160,7 @@ class QuizTests(TestCase):
         self.assertEqual(_first_out("Сначала вернётся то, что положили последним."), "последн")
         self.assertIsNone(_first_out("Последний добавленный элемент не извлекается первым."))
 
-    @patch("grading._ask_model", side_effect=AssertionError("Лишний вызов модели"))
+    @patch("quiz.grading._ask_model", side_effect=AssertionError("Лишний вызов модели"))
     def test_literal_list(self, model):
         question = dict(
             type="open",
@@ -191,7 +187,7 @@ class QuizTests(TestCase):
         response = client.post(url, dict(action="finish"), follow=True)
         self.assertIn("Все пункты раскрыты", response.content.decode())
 
-    @patch("grading._ask_model")
+    @patch("quiz.grading._ask_model")
     def test_no_invented_quotes(self, model):
         q = dict(
             type="open",
@@ -213,8 +209,8 @@ class QuizTests(TestCase):
         lecture = process_lecture(uploaded_file=file)
         self.assertEqual(lecture.text, text)
         self.assertEqual(lecture.graph["edges"][-1]["source"], last)
-        for mode, (generator, _) in QUESTION_TYPES.items():
-            (q,) = _generate_quiz(generator, lecture, 1)
+        for mode, generator in GENERATORS.items():
+            (q,) = generate_quiz(generator, lecture, 1)
             self.assertEqual(q["evidence"], [last])
             if mode == "open":
                 self.assertIn("снижает давление", q["expected_points"][0])
@@ -271,8 +267,8 @@ class QuizTests(TestCase):
                 for i in sorted(graph["sentences"] - kwargs["used_source_ids"])[: kwargs["count"]]
             ]
 
-        first = _generate_quiz(generate, lecture, 1)
-        questions = _generate_quiz(generate, lecture, 100)
+        first = generate_quiz(generate, lecture, 1)
+        questions = generate_quiz(generate, lecture, 100)
         self.assertEqual(len(questions), 100)
         self.assertIs(first[0], questions[0])
         for i in range(0, 99, 3):
@@ -280,7 +276,7 @@ class QuizTests(TestCase):
             self.assertNotEqual(questions[i + 2], questions[i + 3])
 
     @patch("quiz_views.process_lecture")
-    @patch("quiz_views._generate_quiz")
+    @patch("quiz_views.generate_quiz")
     @patch("quiz_views.check_open_answer")
     def test_open_review(self, grade, generate, process):
         process.return_value = SimpleNamespace(text="Лекция")

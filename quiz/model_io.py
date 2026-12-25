@@ -3,7 +3,7 @@
 import json
 import re
 
-from context_graph import QuizModelError, model_json_reply
+from quiz.context_graph import QuizModelError, model_json_reply
 
 
 class ModelReplyError(QuizModelError):

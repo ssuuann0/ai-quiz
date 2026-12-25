@@ -5,12 +5,13 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "quiz_site")
 import django
 
+from quiz.quality import screen
+from quiz.quiz_service import generate_quiz
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "quiz_site")
 django.setup()
-from quality import screen
-from quiz_views import _generate_quiz
 
 
 def replay(row):
@@ -31,7 +32,7 @@ def replay(row):
             ]
 
         lecture = SimpleNamespace(text="replay", graph={"sentences": {-1}})
-        result = _generate_quiz(replay_generator, lecture, row["count"])
+        result = generate_quiz(replay_generator, lecture, row["count"])
         assert len(result) == row["count"]
         keys = {q["prompt"] for q in accepted}
         assert len(keys) == len(accepted)

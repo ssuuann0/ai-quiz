@@ -35,6 +35,34 @@ class AccountTests(TestCase):
         self.assertEqual(response.status_code, 302)
         return response.url
 
+    @patch("quiz.context_graph.load_quiz_model", side_effect=AssertionError("Лишний вызов Qwen"))
+    def test_login_to_history_without_model(self, load_model):
+        user = get_user_model().objects.create_user("student", password=self.password)
+        self.client.post("/login/", {"username": user.username, "password": self.password})
+        response = self.client.post(
+            "/",
+            {
+                "lecture": "Если давление растёт, то клапан открывается. "
+                "Если давление падает, клапан закрывается.",
+                "question_type": "single_choice",
+                "count": 1,
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        attempt = user.attempts.get()
+        answer = attempt.questions[0]["correct_indices"]
+        self.client.post(response.url, {"action": "answer", "answer": answer})
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.answers["1"], answer)
+        self.client.post(response.url, {"action": "finish"})
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.points, 1)
+        self.assertIsNotNone(attempt.finished_at)
+        history = self.client.get("/history/")
+        self.assertContains(history, response.url)
+        self.assertContains(history, "100%")
+        load_model.assert_not_called()
+
     def test_registration_login_and_resume(self):
         user = self.register()
         url = self.start()

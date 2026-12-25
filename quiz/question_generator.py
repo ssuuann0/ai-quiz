@@ -1,17 +1,20 @@
 """Построение учебных вопросов по фактам из контекстного графа."""
 
 import json
+import logging
 import re
+from itertools import islice
 from pathlib import Path
 from random import Random
-from itertools import islice
 
-from context_graph import INTEGER, TEXT, array_schema, build_context_graph, object_schema
-from grading import check_open_answer as check_open_answer
-from graph_questions import graph_questions
-from model_io import ModelReplyError, _ask_model
-from quality import screen
-from quiz_text import choice_key as _choice_key, normalize as _normalize
+from quiz.context_graph import INTEGER, TEXT, array_schema, build_context_graph, object_schema
+from quiz.graph_questions import graph_questions
+from quiz.model_io import ModelReplyError, _ask_model
+from quiz.quality import screen
+from quiz.quiz_text import choice_key as _choice_key
+from quiz.quiz_text import normalize as _normalize
+
+logger = logging.getLogger(__name__)
 
 
 def _distinct_distractors(options, correct):
@@ -181,7 +184,7 @@ def _validate_question(
 def _make_distractors(item, question, text, sources, correct_count, initial):
     """Дополняет набор вариантов, сохраняя различимые ответы модели."""
     options = initial
-    print("[Тест] Подбираю неверные варианты.", flush=True)
+    logger.info("Подбор неверных вариантов")
     try:
         result = _ask_model(
             "Придумай от трёх до пяти правдоподобных, но неверных ответов. "
@@ -220,12 +223,13 @@ def _make_distractors(item, question, text, sources, correct_count, initial):
             temperature=0.6,
         )
     except ModelReplyError:
+        logger.warning("Дополнительные варианты недоступны, проверяю исходные")
         result = {}
     generated = result.get("distractors")
     if isinstance(generated, list):
         options = _distinct_distractors(options + generated, question["answers"])
     if options:
-        print(f"[Тест] Использую неверных вариантов: {min(3, len(options))}.", flush=True)
+        logger.info("Выбрано неверных вариантов: %d", min(3, len(options)))
         return _validate_question(
             {**item, "distractors": options[:3]}, text, sources, correct_count
         )
@@ -339,10 +343,10 @@ def _generate_questions(
                 used_source_ids,
                 failed_source_ids,
             )
-        except ModelReplyError as error:
-            print(f"[Тест] Ответ модели не прочитан: {error}", flush=True)
+        except ModelReplyError:
             if retry:
                 raise
+            logger.warning("Не удалось разобрать ответ модели, повторяю запрос")
             continue
         if questions:
             return questions
@@ -393,19 +397,20 @@ def _generate_with_model(
         failed_source_ids,
     )
     if not candidates:
-        print(f"[Тест] Формат и привязка к лекции: прошло 0 из {len(items)} вопросов.", flush=True)
+        logger.debug("Проверку формата и привязки к лекции не прошли все %d вопросов", len(items))
         return []
 
-    print(f"[Тест] Проверяю вопросы: {len(candidates)}.", flush=True)
+    logger.info("Проверка вопросов: %d", len(candidates))
     valid_ids = (
         _review_open_questions(candidates, text)
         if is_open
         else _solve_choice_questions(candidates, text, rng, rejected=rejected)
     )
 
-    print(
-        f"[Тест] Смысловая проверка: прошло {len(valid_ids & set(range(len(candidates))))} из {len(candidates)}.",
-        flush=True,
+    logger.info(
+        "Смысловую проверку прошли %d из %d вопросов",
+        len(valid_ids & set(range(len(candidates)))),
+        len(candidates),
     )
     return _format_questions(candidates, valid_ids, question_type, rng)
 
@@ -420,7 +425,10 @@ def _instructions(is_open, is_multiple, retry):
     else:
         format_rules = "В correct дай один однозначно верный вариант. "
     if not is_open:
-        format_rules += "В distractors запиши две простые строки без JSON внутри, изменив важное условие так, чтобы ответ стал неверным. "
+        format_rules += (
+            "В distractors запиши две простые строки без JSON внутри, "
+            "изменив важное условие так, чтобы ответ стал неверным. "
+        )
     instructions = (
         "По данным лекции составь вопросы на русском о причинах, механизмах или различиях. "
         "Назови понятие в вопросе. Без пропусков. Факты бери только из focus_sentences. "
@@ -442,7 +450,7 @@ def _request_items(
 ):
     count = len(answer_counts)
     instructions = _instructions(is_open, is_multiple, retry)
-    print(f"[Тест] Составляю вопросы: {count}.", flush=True)
+    logger.info("Составление вопросов: %d", count)
     result = _ask_model(
         instructions,
         {
@@ -514,14 +522,14 @@ def _collect_candidates(
             question = None
             reason = "Количество правильных ответов не совпало с заданием."
         if question is None:
-            print(f"[Тест] Кандидат {item_id + 1} отклонён: {reason}", flush=True)
+            logger.debug("Кандидат %d отклонён: %s", item_id + 1, reason)
             prompt = item.get("question")
             if isinstance(prompt, str):
                 rejected.append({"question": prompt, "reason": reason})
             continue
         key = _normalize(question["prompt"])
         if key in seen:
-            print(f"[Тест] Кандидат {item_id + 1} отклонён: вопрос повторяется.", flush=True)
+            logger.debug("Кандидат %d отклонён из-за повтора", item_id + 1)
             continue
         if not is_open:
             initial = _distinct_distractors(
@@ -534,7 +542,7 @@ def _collect_candidates(
                 item, question, normalized_text, sources_by_id, correct_count, initial
             )
             if question is None:
-                print("[Тест] Не удалось подобрать пригодные неверные варианты.", flush=True)
+                logger.debug("Не удалось подобрать пригодные неверные варианты")
                 # Недостаток вариантов сам по себе не делает формулировку плохой.
                 continue
         seen.add(key)
@@ -597,6 +605,7 @@ def _solve_choice_questions(
                 max_time=60,
             )
         except ModelReplyError as error:
+            log_reason = "не удалось прочитать вердикт модели"
             reason = f"Проверяющая модель не вернула читаемый вердикт: {error}"
         else:
             choices = [opt for i, opt in enumerate(option_texts) if verdict.get(f"v{i}") == 1]
@@ -605,9 +614,10 @@ def _solve_choice_questions(
             if not isinstance(choices, list) or any(
                 not isinstance(choice, str) or choice not in option_texts for choice in choices
             ):
-                reason = "Проверяющая модель не вернула варианты из списка."
+                log_reason = reason = "Проверяющая модель не вернула варианты из списка."
             elif not choices:
                 reason = "Проверяющая модель не нашла ответа, однозначно подтверждённого лекцией."
+                log_reason = reason
             elif (
                 len(choices) == len(expected)
                 and {_choice_key(choice) for choice in choices} == expected
@@ -616,8 +626,9 @@ def _solve_choice_questions(
                 continue
             else:
                 key_text = [answer for answer, correct in options if correct]
+                log_reason = "независимая проверка не совпала с ключом"
                 reason = f"Ключ генератора: {key_text!r}. Независимый выбор: {choices!r}."
-        print(f"[Тест] Вопрос {index + 1} отклонён: {reason}", flush=True)
+        logger.debug("Вопрос %d отклонён: %s", index + 1, log_reason)
         if rejected is not None:
             rejected.append({"question": question["prompt"], "reason": reason})
     return approved

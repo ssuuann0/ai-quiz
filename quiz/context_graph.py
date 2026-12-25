@@ -1,15 +1,18 @@
 """Первый этап генератора вопросов: построение графа фактов из лекции."""
 
 import json
+import logging
 import os
 import re
-from relations import relation_edges
 from contextlib import closing
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from time import monotonic
 
+from quiz.relations import relation_edges
+
+logger = logging.getLogger(__name__)
 
 MODEL_ARTIFACTS = {
     "qwen3": ("unsloth/Qwen3-4B-Instruct-2507-GGUF", "Qwen3-4B-Instruct-2507-Q4_K_M.gguf"),
@@ -47,13 +50,13 @@ def load_quiz_model():
 
     model_path = os.environ.get("QUIZ_MODEL_PATH")
     if model_path:
-        print(f"[Тест] Подготовка модели из файла {Path(model_path).name}.", flush=True)
+        logger.info("Загрузка модели из локального файла")
     else:
         size = os.environ.get("QUIZ_MODEL_SIZE", "qwen3").strip().lower()
         if size not in MODEL_ARTIFACTS:
             raise QuizModelError("Допустимые QUIZ_MODEL_SIZE: " + ", ".join(MODEL_ARTIFACTS))
         repository, filename = MODEL_ARTIFACTS[size]
-        print(f"[Тест] Подготовка {filename}.", flush=True)
+        logger.info("Загрузка модели %s", size)
         home = Path(os.environ.get("HF_HOME", r"D:\hf-cache"))
         model_path = hf_hub_download(
             repo_id=repository,
@@ -182,7 +185,7 @@ def _extract_model_facts(sentences: dict) -> list:
         {"role": "user", "content": json.dumps(sentences, ensure_ascii=False)},
     ]
 
-    print("[Тест] Извлекаю опорные факты из лекции.", flush=True)
+    logger.info("Извлечение опорных фактов с помощью модели")
     schema = object_schema(
         facts=dict(
             array_schema(
@@ -201,7 +204,7 @@ def _extract_model_facts(sentences: dict) -> list:
     try:
         return _parse_facts(reply)
     except RuntimeError:
-        # При обрезанном ответе исходные предложения остаются доступными.
+        logger.warning("Не удалось разобрать факты модели, использую исходные предложения")
         return []
 
 
@@ -256,6 +259,7 @@ def build_context_graph(material: str | Path) -> dict:
         reconstructed = f"{subject} {relation} {object_text}"
         original = " ".join(source.rstrip(".!").split())
         if reconstructed != original:
+            logger.debug("Факт отклонён из-за несовпадения с исходным предложением")
             continue
 
         nodes.update((subject, object_text))
@@ -270,5 +274,5 @@ def build_context_graph(material: str | Path) -> dict:
         )
         used_sentences.add(sentence_id)
 
-    print(f"[Тест] Найдено опорных фактов: {len(edges)}.", flush=True)
+    logger.info("Найдено опорных фактов: %d", len(edges))
     return {"nodes": sorted(nodes), "edges": edges, "sentences": sentences}

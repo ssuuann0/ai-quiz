@@ -2,7 +2,6 @@
 
 import re
 
-
 _PAIRS = (
     ("снижает", "повышает"),
     ("уменьшает", "увеличивает"),
@@ -200,7 +199,7 @@ def _contrast(edge):
             return
         return (
             left,
-            f"Что происходит {left[0].lower()+left[1:]}?",
+            f"Что происходит {left[0].lower() + left[1:]}?",
             f"{left} {_PROCESS[verb]} {right}.",
         )
     if verb in _FLOW:
@@ -346,7 +345,7 @@ def _order_questions(graph, mode, rng):
                 f"Первым {action} элемент {other} из {name}.",
             )
         )
-        prompt = f"Сначала добавили элемент А, затем Б. Какой элемент {name} " f"{action} первым"
+        prompt = f"Сначала добавили элемент А, затем Б. Какой элемент {name} {action} первым"
         if mode == "single_choice":
             yield _choice(
                 prompt + "?", [f"Элемент {first}"], [f"Элемент {other}"], [edge], rng, mode
@@ -391,7 +390,11 @@ def _edge_questions(edge, mode, rng, known, contrasts, simple):
             yield _choice(prompt, [outcome], [opposite], [edge], rng, mode)
         else:
             contrasts.append(
-                ("Если " + premise, edge, f"Если {premise}, то {opposite[0].lower()+opposite[1:]}.")
+                (
+                    "Если " + premise,
+                    edge,
+                    f"Если {premise}, то {opposite[0].lower() + opposite[1:]}.",
+                )
             )
         return
     contrast = _contrast(edge)
@@ -418,7 +421,7 @@ def _effect_questions(edge, mode, rng, known, simple):
     double = re.fullmatch(r"([^,;]+) и (\w+) ([^,;]+)", right)
     if double and double[2] in _OPPOSITE and "," not in left:
         first, second, obj = double.groups()
-        prompt = f"Какие два последствия имеет {left[0].lower()+left[1:]}?"
+        prompt = f"Какие два последствия имеет {left[0].lower() + left[1:]}?"
         correct = [f"{left} {verb} {first}.", f"{left} {second} {obj}."]
         wrong = [f"{left} {opposite} {first}.", f"{left} {_OPPOSITE[second]} {obj}."]
         if len(set(correct + wrong)) != 4 or any(s.casefold().rstrip(".") in known for s in wrong):
@@ -513,7 +516,8 @@ def _paired_questions(contrasts, simple, mode, rng):
         if len(set(options)) != 4 or a[0] == b[0]:
             continue
         yield _choice(
-            f"Какие утверждения верно передают смысл фрагментов, начинающихся со слов «{a[0]}» и «{b[0]}»?",
+            "Какие утверждения верно передают смысл фрагментов, "
+            f"начинающихся со слов «{a[0]}» и «{b[0]}»?",
             options[:2],
             options[2:],
             [a[1], b[1]],
@@ -525,7 +529,8 @@ def _paired_questions(contrasts, simple, mode, rng):
         if a[0]["subject"] == b[0]["subject"] or len({a[1], b[1], a[2], b[2]}) != 4:
             continue
         yield _choice(
-            f"Какие эффекты описаны в лекции для двух факторов «{a[0]['subject']}» и «{b[0]['subject']}»?",
+            "Какие эффекты описаны в лекции для двух факторов "
+            f"«{a[0]['subject']}» и «{b[0]['subject']}»?",
             [a[1], b[1]],
             [a[2], b[2]],
             [a[0], b[0]],

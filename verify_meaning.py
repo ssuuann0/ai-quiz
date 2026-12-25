@@ -2,8 +2,8 @@
 
 import json
 from time import perf_counter
-from question_generator import check_open_answer
 
+from quiz.grading import check_open_answer
 
 CASES = [
     (

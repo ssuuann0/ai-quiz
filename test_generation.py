@@ -4,7 +4,7 @@ from random import Random
 from unittest import TestCase
 from unittest.mock import patch
 
-from question_generator import _generate_with_model
+from quiz.question_generator import _generate_with_model
 
 
 class ModelGenerationTests(TestCase):
@@ -36,7 +36,7 @@ class ModelGenerationTests(TestCase):
                         }
                     return {"approved": [0]}
 
-                with patch("question_generator._ask_model", side_effect=reply) as ask:
+                with patch("quiz.question_generator._ask_model", side_effect=reply) as ask:
                     questions = _generate_with_model(
                         {"edges": edges},
                         " ".join(facts),

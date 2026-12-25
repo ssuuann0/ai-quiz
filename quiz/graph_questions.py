@@ -1,8 +1,8 @@
 """Единая проверка кандидатов из графа для генератора и веб-приложения."""
 
-from quality import screen
-from quiz_text import normalize
-from relations import relation_questions
+from quiz.quality import screen
+from quiz.quiz_text import normalize
+from quiz.relations import relation_questions
 
 
 def graph_questions(graph, text, mode, rng, exclude_prompts=()):

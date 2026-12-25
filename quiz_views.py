@@ -4,10 +4,10 @@ import logging
 from threading import Lock
 from uuid import uuid4
 
-from django.core.exceptions import ValidationError
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import Http404
@@ -15,11 +15,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from context_graph import QuizModelError
 from attempts.models import Attempt
-from lecture_processing import process_lecture
-from grading import check_open_answer, score_quiz
-from quiz_service import GENERATORS, MAX_QUESTIONS, generate_quiz as _generate_quiz, _pool as _pool
+from quiz.context_graph import QuizModelError
+from quiz.grading import check_open_answer, score_quiz
+from quiz.lecture_processing import process_lecture
+from quiz.quiz_service import GENERATORS, MAX_QUESTIONS, generate_quiz
 
 logger = logging.getLogger(__name__)
 _generation_lock = Lock()
@@ -97,7 +97,7 @@ def _start_quiz(request):
         lecture = process_lecture(text=text, uploaded_file=request.FILES.get("lecture_file"))
         context["lecture"] = lecture.text
         generator, _ = QUESTION_TYPES[question_type]
-        questions = _generate_quiz(generator, lecture, count, expand=context["expand"])
+        questions = generate_quiz(generator, lecture, count, expand=context["expand"])
         if not questions:
             raise ValidationError(
                 "По этой лекции не удалось составить вопросы. Попробуй другой фрагмент."
@@ -238,7 +238,6 @@ def question_page(request, quiz_id, number):
 
 
 def _render_question(request, quiz, attempt, number, action, error):
-    quiz_id = quiz["id"]
     questions, saved = quiz["questions"], quiz["answers"]
     question = questions[number - 1]
     is_open = quiz["type"] == "open"

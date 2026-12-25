@@ -2,14 +2,13 @@
 
 import json
 import os
-from pathlib import Path
 import secrets
 import tkinter as tk
+from pathlib import Path
 from tkinter import messagebox, ttk
 
 import psycopg
 from psycopg import sql
-
 
 CONFIG = Path(os.environ["LOCALAPPDATA"]) / "AIQuiz" / "postgres.json"
 
